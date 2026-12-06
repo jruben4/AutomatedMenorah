@@ -121,7 +121,7 @@ The physical LED strip is marked `internal` and hidden from Home Assistant, so o
    | `light.menorah_candle_1` … `light.menorah_candle_8` | Your menorah's Candle 1–8 lights |
    | `light.menorah_shamash` | Your menorah's Shamash light |
    | `media_player.kitchen_echo` and the Alexa `device_id` | Your Echo (optional) |
-   | `switch.party_lights` | Your party-lights switch or plug (optional) |
+   | `switch.disco_lights` | Your party-lights switch or plug (optional) |
 4. Save. If you don't want music or party lights, delete the steps from `alexa_devices.send_text_command` through the end of the song block.
  
 ---
