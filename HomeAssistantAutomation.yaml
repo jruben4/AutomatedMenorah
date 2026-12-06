@@ -1,0 +1,175 @@
+alias: Menorah - Light Chanukah candles at sundown
+description: >-
+  Lighting time: sunset Sun-Thu; Shabbat candle-lighting time on Friday
+  (Chanukah candles before Shabbat candles); Havdalah on Saturday night. Fires 5
+  min early to clear the menorah, then at lighting time lights the Shamash and
+  candles N..1 (newest first), 5 s apart. Then plays Happy Hanukkah on the
+  Kitchen Echo with the disco lights (fireplace module) on for the song. After
+  the last day of Chanukah, turns the menorah off.
+triggers:
+  - event: sunset
+    id: weeknight
+    note: 'Sun-Thu: light at sunset.'
+    offset: '-00:05:00'
+    trigger: sun
+  - at:
+      - entity_id: sensor.jewish_calendar_upcoming_shabbat_candle_lighting
+        offset: '-00:05:00'
+    id: erev_shabbat
+    note: 'Friday: Chanukah candles go before Shabbat candles.'
+    trigger: time
+  - at:
+      - entity_id: sensor.jewish_calendar_upcoming_shabbat_havdalah
+        offset: '-00:05:00'
+    id: motzei_shabbat
+    note: 'Saturday: Chanukah candles after Havdalah.'
+    trigger: time
+conditions:
+  - condition: or
+    conditions:
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: weeknight
+          - condition: time
+            weekday:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: erev_shabbat
+          - condition: time
+            weekday:
+              - fri
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: motzei_shabbat
+          - condition: time
+            weekday:
+              - sat
+actions:
+  - action: calendar.get_events
+    data:
+      end_date_time: '{{ (today_at() + timedelta(days=2)).isoformat() }}'
+      start_date_time: '{{ (today_at() - timedelta(days=7)).isoformat() }}'
+    response_variable: cal
+    target:
+      entity_id: calendar.jewish_calendar_yearly_events
+  - variables:
+      all_candles:
+        - light.master_bath_menorah_candle_1
+        - light.master_bath_menorah_candle_2
+        - light.master_bath_menorah_candle_3
+        - light.master_bath_menorah_candle_4
+        - light.master_bath_menorah_candle_5
+        - light.master_bath_menorah_candle_6
+        - light.master_bath_menorah_candle_7
+        - light.master_bath_menorah_candle_8
+      all_lights:
+        - light.master_bath_menorah_shamash
+        - light.master_bath_menorah_candle_1
+        - light.master_bath_menorah_candle_2
+        - light.master_bath_menorah_candle_3
+        - light.master_bath_menorah_candle_4
+        - light.master_bath_menorah_candle_5
+        - light.master_bath_menorah_candle_6
+        - light.master_bath_menorah_candle_7
+        - light.master_bath_menorah_candle_8
+      chanukah_days: >-
+        {{ cal['calendar.jewish_calendar_yearly_events'].events |
+        selectattr('summary', 'eq', 'Chanukah') | map(attribute='start') |
+        map('string') | map('truncate', 10, true, '', 0) | list }}
+      today_str: '{{ now().date().isoformat() }}'
+      tomorrow_str: '{{ (now().date() + timedelta(days=1)).isoformat() }}'
+  - note: >-
+      night = which day of Chanukah tomorrow is (1-8), 0 if tomorrow isn't
+      Chanukah.
+    variables:
+      night: >-
+        {{ (chanukah_days | select('le', tomorrow_str) | list | count) if
+        tomorrow_str in chanukah_days else 0 }}
+  - choose:
+      - alias: Chanukah night 1-8
+        conditions:
+          - condition: template
+            value_template: '{{ night | int > 0 }}'
+        sequence:
+          - action: light.turn_off
+            note: Clear the menorah 5 min before lighting time.
+            target:
+              entity_id: '{{ all_lights }}'
+          - delay: '00:05:00'
+          - action: light.turn_on
+            note: Shamash first.
+            target:
+              entity_id: light.master_bath_menorah_shamash
+          - note: >-
+              Newest (leftmost, highest-numbered) candle first, down to candle
+              1, 5 s apart.
+            repeat:
+              for_each: '{{ all_candles[:night | int] | reverse | list }}'
+              sequence:
+                - delay: '00:00:05'
+                - action: light.turn_on
+                  target:
+                    entity_id: '{{ repeat.item }}'
+          - action: alexa_devices.send_text_command
+            continue_on_error: true
+            data:
+              device_id: e964a8c2be4dbbc6ddeb7012dbdb8d58
+              text_command: play Happy Hanukkah by Matisyahu
+            note: >-
+              Kitchen Echo (Echo Show). Runs after the candles are lit so a
+              music failure never blocks the lights.
+          - continue_on_timeout: true
+            note: >-
+              Song started: player goes to playing, or the title switches to
+              Happy Hanukkah. 2 min timeout because the Alexa integration only
+              reports the change ~30-45 s after the song actually starts.
+            timeout: '00:02:00'
+            wait_for_trigger:
+              - entity_id: media_player.jason_s_echo_show_11
+                to: playing
+                trigger: state
+              - attribute: media_title
+                entity_id: media_player.jason_s_echo_show_11
+                to: Happy Hanukkah
+                trigger: state
+          - if:
+              - condition: template
+                value_template: '{{ wait.completed }}'
+            then:
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.fireplace_on_off_module
+              - continue_on_timeout: true
+                note: >-
+                  Song ends (player stops, or Spotify moves on). 6 min safety
+                  net; the song is ~3:46.
+                timeout: '00:06:00'
+                wait_for_trigger:
+                  - entity_id: media_player.jason_s_echo_show_11
+                    from: playing
+                    trigger: state
+                  - attribute: media_title
+                    entity_id: media_player.jason_s_echo_show_11
+                    trigger: state
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.fireplace_on_off_module
+      - alias: After the last day of Chanukah - turn menorah off
+        conditions:
+          - condition: template
+            value_template: >-
+              {{ today_str in chanukah_days and tomorrow_str not in
+              chanukah_days }}
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: '{{ all_lights }}'
+mode: single
