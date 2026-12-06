@@ -69,10 +69,9 @@ The LEDs are numbered from the start of the data chain:
 ### Install
  
 1. Add `menorah.yaml` to your ESPHome dashboard.
-2. Set your own `wifi_ssid` and `wifi_password` in `secrets.yaml`. Generate a new API encryption key and OTA password; don't reuse the ones in the example.
-3. Change or remove `use_address` under `wifi:` to suit your network.
-4. Flash the board over USB the first time. Later updates can go over the air.
-5. Adopt the device in Home Assistant (**Settings → Devices & Services → ESPHome**).
+2. Set your own `wifi_ssid` and `wifi_password` in `secrets.yaml`. Generate a new API encryption key.
+3. Flash the board over USB the first time. Later updates can go over the air.
+4. Adopt the device in Home Assistant (**Settings → Devices & Services → ESPHome**).
  
 ### Entities exposed to Home Assistant
  
@@ -115,10 +114,14 @@ The physical LED strip is marked `internal` and hidden from Home Assistant, so o
  
 1. In Home Assistant go to **Settings → Automations & Scenes → Create Automation → Edit in YAML**.
 2. Paste the contents of `HomeAssistantAutomation.yaml`.
-3. Replace the entity IDs to match your system:
-   - `light.master_bath_menorah_*`: your menorah's candle and Shamash entities
-   - `media_player.jason_s_echo_show_11` and the Alexa `device_id`: your Echo
-   - `switch.fireplace_on_off_module`: your party-lights switch
+3. Replace the entity IDs in the automation with your own. The IDs Home Assistant gives the menorah depend on your device name and the area you assign it to, so check yours under **Settings → Devices & Services → ESPHome → Menorah**. The automation refers to:
+ 
+   | In the automation (example ID) | Replace with |
+   |---|---|
+   | `light.menorah_candle_1` … `light.menorah_candle_8` | Your menorah's Candle 1–8 lights |
+   | `light.menorah_shamash` | Your menorah's Shamash light |
+   | `media_player.kitchen_echo` and the Alexa `device_id` | Your Echo (optional) |
+   | `switch.party_lights` | Your party-lights switch or plug (optional) |
 4. Save. If you don't want music or party lights, delete the steps from `alexa_devices.send_text_command` through the end of the song block.
  
 ---
@@ -178,5 +181,6 @@ The automation doesn't turn the candles off at bedtime. Use the **All Candles** 
 - Hardware design, 3D models and the original CircuitPython project: [Adafruit NeoPixel Menorah](https://learn.adafruit.com/neopixel-menorah) by Ruiz Brothers and Liz Clark.
 - Firmware: [ESPHome](https://esphome.io).
 - Calendar data: the Home Assistant [Jewish Calendar](https://www.home-assistant.io/integrations/jewish_calendar/) integration.
+ 
 - Written with AI assistance using Claude
  
