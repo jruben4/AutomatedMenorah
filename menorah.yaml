@@ -1,0 +1,316 @@
+substitutions:
+  devicename: menorah
+  upper_devicename: Menorah
+
+esphome:
+  name: $devicename
+  friendly_name: $upper_devicename
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+# Enable logging
+logger:
+
+# Enable Home Assistant API
+api:
+  encryption:
+    key: !secret menorah__encryption_key
+ota:
+  - platform: esphome
+    encryption: 
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+switch:
+  - platform: restart
+    name: ${upper_devicename} Restart
+
+  # Single flicker toggle for all candles.
+  - platform: template
+    name: "Candle Flicker"
+    id: flicker_enabled
+    icon: mdi:candle
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    # Actions run before an optimistic switch publishes its new state,
+    # so pass the target value explicitly.
+    turn_on_action:
+      - script.execute:
+          id: apply_style
+          flicker: true
+    turn_off_action:
+      - script.execute:
+          id: apply_style
+          flicker: false
+
+  # All on / all off. Shows "on" if any candle is lit.
+  - platform: template
+    name: "All Candles"
+    id: all_candles
+    icon: mdi:candelabra
+    lambda: |-
+      for (auto *l : {id(candle_1), id(candle_2), id(candle_3), id(candle_4), id(shamash), id(candle_5), id(candle_6), id(candle_7), id(candle_8)}) {
+        if (l->remote_values.is_on()) return true;
+      }
+      return false;
+    turn_on_action:
+      - lambda: |-
+          for (auto *l : {id(candle_1), id(candle_2), id(candle_3), id(candle_4), id(shamash), id(candle_5), id(candle_6), id(candle_7), id(candle_8)}) {
+            if (!l->remote_values.is_on()) l->turn_on().perform();
+          }
+    turn_off_action:
+      - lambda: |-
+          for (auto *l : {id(candle_1), id(candle_2), id(candle_3), id(candle_4), id(shamash), id(candle_5), id(candle_6), id(candle_7), id(candle_8)}) {
+            l->turn_off().perform();
+          }
+
+script:
+  # Push the global color, brightness and flicker setting to every lit candle.
+  - id: apply_style
+    mode: queued
+    parameters:
+      flicker: bool
+    then:
+      - lambda: |-
+          auto &m = id(global_style).remote_values;
+          const std::string fx = flicker ? "Candle Flicker" : "None";
+          for (auto *l : {id(candle_1), id(candle_2), id(candle_3), id(candle_4), id(shamash), id(candle_5), id(candle_6), id(candle_7), id(candle_8)}) {
+            if (!l->remote_values.is_on()) continue;
+            auto call = l->turn_on();
+            call.set_rgb(m.get_red(), m.get_green(), m.get_blue());
+            call.set_brightness(m.get_brightness());
+            call.set_effect(fx);
+            call.perform();
+          }
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: ${upper_devicename} IP Address
+    ssid:
+      name: ${upper_devicename} Connected SSID
+    bssid:
+      name: ${upper_devicename} Connected BSSID
+
+# Dummy outputs backing the global color/brightness control light.
+output:
+  - platform: template
+    id: style_r
+    type: float
+    write_action:
+      - lambda: return;
+  - platform: template
+    id: style_g
+    type: float
+    write_action:
+      - lambda: return;
+  - platform: template
+    id: style_b
+    type: float
+    write_action:
+      - lambda: return;
+
+light:
+  # Global color + brightness for all candles. Its on/off state does
+  # nothing; change color/brightness here and every lit candle follows.
+  - platform: rgb
+    name: "All Candles Color"
+    id: global_style
+    icon: mdi:palette
+    red: style_r
+    green: style_g
+    blue: style_b
+    default_transition_length: 0s
+    gamma_correct: 1.0
+    restore_mode: RESTORE_DEFAULT_ON
+    on_state:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+
+  # Physical chain of nine WS2812 LEDs on GPIO0 (pad labeled "0").
+  # Hidden from HA to prevent conflicting control.
+  - platform: esp32_rmt_led_strip
+    id: physical_leds
+    internal: true
+    pin: GPIO0
+    num_leds: 9
+    chipset: WS2812
+    channel_colors: GRB
+    restore_mode: ALWAYS_OFF
+
+  # Candle 1 - far right
+  - platform: partition
+    name: "Candle 1"
+    id: candle_1
+    segments:
+      - id: physical_leds
+        from: 0
+        to: 0
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
+
+  # Candle 2
+  - platform: partition
+    name: "Candle 2"
+    id: candle_2
+    segments:
+      - id: physical_leds
+        from: 1
+        to: 1
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
+
+  # Candle 3
+  - platform: partition
+    name: "Candle 3"
+    id: candle_3
+    segments:
+      - id: physical_leds
+        from: 2
+        to: 2
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
+
+  # Candle 4
+  - platform: partition
+    name: "Candle 4"
+    id: candle_4
+    segments:
+      - id: physical_leds
+        from: 3
+        to: 3
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
+
+  # Shamash - center LED
+  - platform: partition
+    name: "Shamash"
+    id: shamash
+    segments:
+      - id: physical_leds
+        from: 4
+        to: 4
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
+
+  # Candle 5
+  - platform: partition
+    name: "Candle 5"
+    id: candle_5
+    segments:
+      - id: physical_leds
+        from: 5
+        to: 5
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
+
+  # Candle 6
+  - platform: partition
+    name: "Candle 6"
+    id: candle_6
+    segments:
+      - id: physical_leds
+        from: 6
+        to: 6
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
+
+  # Candle 7
+  - platform: partition
+    name: "Candle 7"
+    id: candle_7
+    segments:
+      - id: physical_leds
+        from: 7
+        to: 7
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
+
+  # Candle 8 - far left
+  - platform: partition
+    name: "Candle 8"
+    id: candle_8
+    segments:
+      - id: physical_leds
+        from: 8
+        to: 8
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute:
+          id: apply_style
+          flicker: !lambda return id(flicker_enabled).state;
+    effects:
+      - addressable_flicker:
+          name: "Candle Flicker"
+          update_interval: 75ms
+          intensity: 8%
