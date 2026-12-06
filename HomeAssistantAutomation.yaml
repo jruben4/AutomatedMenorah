@@ -121,7 +121,7 @@ actions:
           - action: alexa_devices.send_text_command
             continue_on_error: true
             data:
-              device_id: e964a8c2be4dbbc6ddeb7012dbdb8d58
+              device_id: <YOUR ECHO DEVICE ID HERE>
               text_command: play Happy Hanukkah by Matisyahu
             note: >-
               Kitchen Echo (Echo Show). Runs after the candles are lit so a
@@ -133,11 +133,11 @@ actions:
               reports the change ~30-45 s after the song actually starts.
             timeout: '00:02:00'
             wait_for_trigger:
-              - entity_id: media_player.jason_s_echo_show_11
+              - entity_id: media_player.your_echo_show_11
                 to: playing
                 trigger: state
               - attribute: media_title
-                entity_id: media_player.jason_s_echo_show_11
+                entity_id: media_player.your_echo_show_11
                 to: Happy Hanukkah
                 trigger: state
           - if:
@@ -146,22 +146,22 @@ actions:
             then:
               - action: switch.turn_on
                 target:
-                  entity_id: switch.fireplace_on_off_module
+                  entity_id: switch.disco_lights
               - continue_on_timeout: true
                 note: >-
                   Song ends (player stops, or Spotify moves on). 6 min safety
                   net; the song is ~3:46.
                 timeout: '00:06:00'
                 wait_for_trigger:
-                  - entity_id: media_player.jason_s_echo_show_11
+                  - entity_id: media_player.your_echo_show_11
                     from: playing
                     trigger: state
                   - attribute: media_title
-                    entity_id: media_player.jason_s_echo_show_11
+                    entity_id: media_player.your_echo_show_11
                     trigger: state
               - action: switch.turn_off
                 target:
-                  entity_id: switch.fireplace_on_off_module
+                  entity_id: switch.disco_lights
       - alias: After the last day of Chanukah - turn menorah off
         conditions:
           - condition: template
